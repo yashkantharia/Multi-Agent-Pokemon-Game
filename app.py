@@ -3,14 +3,12 @@ import streamlit as st
 import random
 from dotenv import load_dotenv
 from pokemon_utils import fetch_pokemon_data, get_type_multiplier
-from adk_agents import get_adk_verified_move
+from adk_agents import get_adk_verified_move, test_api_connection
 
-# 1. Attempt to load the .env file (fails silently if it doesn't exist)
 load_dotenv()
 
 st.set_page_config(page_title="Multi-Agent Pokémon Battle", layout="centered")
 
-# 2. Check if the key exists in the environment
 env_api_key = os.getenv("GOOGLE_API_KEY", "")
 
 # --- UI: API Key Sidebar ---
@@ -24,15 +22,12 @@ with st.sidebar:
     )
     st.markdown("[Get a free API key from Google AI Studio](https://aistudio.google.com/app/apikey)")
     
-    # Connection State Management
     if 'api_status' not in st.session_state:
         st.session_state.api_status = False
         st.session_state.api_message = ""
 
     if st.button("Connect AI"):
         with st.spinner("Verifying key..."):
-            # Call the new test function from adk_agents
-            from adk_agents import test_api_connection
             is_valid, msg = test_api_connection(user_api_key)
             st.session_state.api_status = is_valid
             st.session_state.api_message = msg
@@ -44,7 +39,6 @@ with st.sidebar:
     else:
         st.warning("⚠️ You must enter and verify an API key to play.")
 
-
 # --- Initialize Game State Memory ---
 if 'game_active' not in st.session_state:
     st.session_state.player_active = fetch_pokemon_data()
@@ -55,10 +49,7 @@ if 'game_active' not in st.session_state:
     st.session_state.ai_score = 0
     st.session_state.last_ai_thoughts = ""
 
-# ... (The rest of your execute_attack and UI code remains exactly the same) ...
-
 def execute_attack(attacker_data, defender_data, move, is_player):
-    """Calculates STAB, Type Effectiveness, and applies damage."""
     log = []
     p_pts, ai_pts = 0, 0
     
@@ -89,24 +80,37 @@ st.write(f"**Score** - You: {st.session_state.player_score} | AI: {st.session_st
 
 # --- Arena UI ---
 col1, col2 = st.columns([1, 1])
+
+# Enemy Area (Top Right)
 with col2:
     st.subheader(f"Enemy {st.session_state.ai_active['name']}")
+    ai_types = ", ".join([t.capitalize() for t in st.session_state.ai_active['types']])
+    st.caption(f"**Type:** {ai_types} | **Speed:** {st.session_state.ai_active['speed']}")
+    
     ai_hp_pct = max(0.0, st.session_state.ai_active['hp'] / st.session_state.ai_active['max_hp'])
-    st.progress(ai_hp_pct, text=f"HP: {st.session_state.ai_active['hp']}/{st.session_state.ai_active['max_hp']} | Spd: {st.session_state.ai_active['speed']}")
+    st.progress(ai_hp_pct, text=f"HP: {st.session_state.ai_active['hp']}/{st.session_state.ai_active['max_hp']}")
     st.image(st.session_state.ai_active['sprite_front'], width=150)
     
-    # Render Actor-Critic Dialogue persistently
+    with st.expander("👀 View Enemy Moveset"):
+        for m in st.session_state.ai_active['moves']:
+            st.markdown(f"- **{m['name']}** ({m['type'].capitalize()}) | Pwr: {m['power']} | Acc: {m['accuracy']}%")
+    
     if st.session_state.last_ai_thoughts:
         with st.expander("🧠 Actor-Critic Dialogue", expanded=True):
             st.markdown(st.session_state.last_ai_thoughts)
 
 st.write("---")
 
+# Player Area (Bottom Left)
 with col1:
     st.image(st.session_state.player_active['sprite_back'], width=200)
     st.subheader(st.session_state.player_active['name'])
+    
+    player_types = ", ".join([t.capitalize() for t in st.session_state.player_active['types']])
+    st.caption(f"**Type:** {player_types} | **Speed:** {st.session_state.player_active['speed']}")
+    
     player_hp_pct = max(0.0, st.session_state.player_active['hp'] / st.session_state.player_active['max_hp'])
-    st.progress(player_hp_pct, text=f"HP: {st.session_state.player_active['hp']}/{st.session_state.player_active['max_hp']} | Spd: {st.session_state.player_active['speed']}")
+    st.progress(player_hp_pct, text=f"HP: {st.session_state.player_active['hp']}/{st.session_state.player_active['max_hp']}")
 
 # --- Battle Logic Inputs ---
 st.write("### Choose Your Attack")
@@ -115,7 +119,6 @@ if st.session_state.game_active:
     move_cols = st.columns(4)
     for i, move in enumerate(st.session_state.player_active['moves']):
         with move_cols[i]:
-            # Disable the button if the API is not successfully connected
             if st.button(f"{move['name']}\n({move['type'].capitalize()} | Pwr: {move['power']})", key=move['name'], disabled=not st.session_state.api_status):
                 
                 with st.spinner("AI is strategizing..."):
@@ -128,7 +131,6 @@ if st.session_state.game_active:
                         st.session_state.last_ai_thoughts = ai_thoughts
                         ai_move = next((m for m in st.session_state.ai_active['moves'] if m['name'] == ai_move_name), st.session_state.ai_active['moves'][0])
                         
-                        # ... (Execute Attack Logic Remains the Same) ...
                         if st.session_state.player_active['speed'] >= st.session_state.ai_active['speed']:
                             order = [
                                 (st.session_state.player_active, st.session_state.ai_active, move, True),
@@ -153,11 +155,14 @@ if st.session_state.game_active:
                                     break
                     
                     except Exception as e:
-                        # This physically prints the backend error onto the Streamlit UI
                         st.error(f"🚨 Backend AI Error: {str(e)}")
                         st.session_state.battle_log.append("The AI disconnected abruptly!")
                         
                 st.rerun()
+else:
+    if st.button("Play Again"):
+        for key in list(st.session_state.keys()): del st.session_state[key]
+        st.rerun()
 
 # --- Battle Log ---
 st.write("### Battle Log")

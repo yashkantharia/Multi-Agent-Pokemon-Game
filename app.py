@@ -1,10 +1,37 @@
+import os
 import streamlit as st
 import random
+from dotenv import load_dotenv
 from pokemon_utils import fetch_pokemon_data, get_type_multiplier
 from adk_agents import get_adk_verified_move
 
+# 1. Attempt to load the .env file (fails silently if it doesn't exist)
+load_dotenv()
+
 st.set_page_config(page_title="Multi-Agent Pokémon Battle", layout="centered")
 
+# 2. Check if the key exists in the environment
+env_api_key = os.getenv("GOOGLE_API_KEY", "")
+
+# --- UI: API Key Sidebar ---
+with st.sidebar:
+    st.header("⚙️ Game Settings")
+    
+    # 3. Pre-fill the input with the env key if it exists, otherwise leave it blank
+    user_api_key = st.text_input(
+        "Enter Gemini API Key", 
+        value=env_api_key, 
+        type="password", 
+        help="Your key is only used for this session and is not stored."
+    )
+    st.markdown("[Get a free API key from Google AI Studio](https://aistudio.google.com/app/apikey)")
+    
+    if not user_api_key:
+        st.warning("⚠️ You must enter an API key to enable the AI opponent.")
+    elif user_api_key == env_api_key and env_api_key != "":
+        st.success("✅ API key loaded securely from local environment.")
+
+# --- Initialize Game State Memory ---
 if 'game_active' not in st.session_state:
     st.session_state.player_active = fetch_pokemon_data()
     st.session_state.ai_active = fetch_pokemon_data()
@@ -13,6 +40,8 @@ if 'game_active' not in st.session_state:
     st.session_state.player_score = 0
     st.session_state.ai_score = 0
     st.session_state.last_ai_thoughts = ""
+
+# ... (The rest of your execute_attack and UI code remains exactly the same) ...
 
 def execute_attack(attacker_data, defender_data, move, is_player):
     """Calculates STAB, Type Effectiveness, and applies damage."""
@@ -56,7 +85,7 @@ with col2:
     if st.session_state.last_ai_thoughts:
         with st.expander("🧠 Actor-Critic Dialogue", expanded=True):
             st.markdown(st.session_state.last_ai_thoughts)
-            
+
 st.write("---")
 
 with col1:

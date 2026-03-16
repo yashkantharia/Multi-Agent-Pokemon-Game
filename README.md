@@ -4,6 +4,8 @@ An interactive, LLM-powered Pokémon battle simulator built with Python, Streaml
 
 Unlike standard text-based LLM games that rely on a single prompt, this project utilizes an **Actor-Critic Multi-Agent Architecture** to prevent the AI from hallucinating rules, moves, or stats. The AI actively reasons about Type Effectiveness (e.g., Water beats Fire), Speed priority, and Same-Type Attack Bonus (STAB) before every turn, and you can watch its internal monologue play out in real-time.
 
+([Live Demo](https://pokemon-agentic-battle.streamlit.app/))
+
 ## 🌟 Key Features
 
 * **Actor-Critic Agent Loop:** A "Challenger" agent plots strategy while a strict "Referee" agent verifies the legality of the move.
